@@ -2,13 +2,22 @@
 
 auto ArmorVariant::GetAddonList(const RE::TESObjectARMA *a_armorAddon) const
     -> const AddonList * {
+  if (!a_armorAddon) {
+    return nullptr;
+  }
+
   if (auto it = ReplaceByForm.find(a_armorAddon); it != ReplaceByForm.end()) {
     return std::addressof(it->second);
   }
 
   auto slots = a_armorAddon->bipedModelData.bipedObjectSlots;
   for (auto &[bipedObject, addonList] : ReplaceBySlot) {
-    auto bipedSlot = static_cast<BipedObjectSlot>(1 << bipedObject);
+    const auto bipedIndex = static_cast<std::uint32_t>(bipedObject);
+    if (bipedIndex >= 32) {
+      continue;
+    }
+
+    auto bipedSlot = static_cast<BipedObjectSlot>(1u << bipedIndex);
     if (slots.all(bipedSlot)) {
       // Short-circuit on lowest slot
       return std::addressof(addonList);

@@ -46,6 +46,10 @@ void RemoveOverrideLocked(
 void DynamicArmorManager::ApplyVariant(RE::Actor *a_actor,
                                        const std::string &a_variant,
                                        bool a_keepExistingOverrides) {
+  if (!a_actor || a_variant.empty()) {
+    return;
+  }
+
   auto &state = *state_;
   std::unique_lock lock(state.mutex);
 
@@ -105,6 +109,10 @@ void DynamicArmorManager::ApplyVariant(RE::Actor *a_actor,
                                        const RE::TESObjectARMO *a_armor,
                                        const std::string &a_variant,
                                        bool a_keepExistingOverrides) {
+  if (!a_actor || !a_armor || a_variant.empty()) {
+    return;
+  }
+
   auto &state = *state_;
   std::unique_lock lock(state.mutex);
 
@@ -154,6 +162,12 @@ void DynamicArmorManager::ApplyVariant(RE::Actor *a_actor,
 
 void DynamicArmorManager::ResetVariant(RE::Actor *a_actor,
                                        const RE::TESObjectARMO *a_armor) {
+  // A None armor from Papyrus used to reach WouldReplaceAny and crash the
+  // original DAV. Nothing can match a null armor, so there is nothing to reset.
+  if (!a_actor || !a_armor) {
+    return;
+  }
+
   auto &state = *state_;
   std::unique_lock lock(state.mutex);
   auto it = state.variantOverrides.find(a_actor->GetFormID());
@@ -184,6 +198,10 @@ void DynamicArmorManager::ResetVariant(RE::Actor *a_actor,
 
 void DynamicArmorManager::RemoveVariantOverride(RE::Actor *a_actor,
                                                 const std::string &a_variant) {
+  if (!a_actor) {
+    return;
+  }
+
   auto &state = *state_;
   std::unique_lock lock(state.mutex);
   auto it = state.variantOverrides.find(a_actor->GetFormID());
@@ -199,6 +217,10 @@ void DynamicArmorManager::RemoveVariantOverride(RE::Actor *a_actor,
 }
 
 void DynamicArmorManager::ResetAllVariants(RE::Actor *a_actor) {
+  if (!a_actor) {
+    return;
+  }
+
   auto &state = *state_;
   std::unique_lock lock(state.mutex);
   state.variantOverrides.erase(a_actor->GetFormID());

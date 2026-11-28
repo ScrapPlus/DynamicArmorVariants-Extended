@@ -5,13 +5,26 @@
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 auto ConfigLoader::RegisterVariantJson(std::string_view a_name,
                                        std::string_view a_variantJson) -> bool {
+  try {
+    return RegisterVariantJsonImpl(a_name, a_variantJson);
+  } catch (const std::exception &e) {
+    logger::error("RegisterVariantJson failed: {}"sv, e.what());
+  } catch (...) {
+    logger::error("RegisterVariantJson failed with unknown exception"sv);
+  }
+  return false;
+}
+
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
+auto ConfigLoader::RegisterVariantJsonImpl(
+    std::string_view a_name, std::string_view a_variantJson) -> bool {
   Json::Value root;
   if (!ParseJson(a_variantJson, root) || !root.isObject()) {
     return false;
   }
 
   auto variantName = std::string(a_name);
-  if (variantName.empty()) {
+  if (variantName.empty() && root["name"].isString()) {
     variantName = root["name"].asString();
   }
 
@@ -39,9 +52,21 @@ auto ConfigLoader::DeleteVariant(std::string_view a_name) -> bool {
 }
 
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
-auto ConfigLoader::SetVariantConditionsJson(std::string_view a_variant,
-                                            std::string_view a_conditionsJson)
-    -> bool {
+auto ConfigLoader::SetVariantConditionsJson(
+    std::string_view a_variant, std::string_view a_conditionsJson) -> bool {
+  try {
+    return SetVariantConditionsJsonImpl(a_variant, a_conditionsJson);
+  } catch (const std::exception &e) {
+    logger::error("SetVariantConditionsJson failed: {}"sv, e.what());
+  } catch (...) {
+    logger::error("SetVariantConditionsJson failed with unknown exception"sv);
+  }
+  return false;
+}
+
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
+auto ConfigLoader::SetVariantConditionsJsonImpl(
+    std::string_view a_variant, std::string_view a_conditionsJson) -> bool {
   if (a_variant.empty()) {
     logger::error("SetVariantConditionsJson requires a variant name"sv);
     return false;
@@ -79,7 +104,16 @@ void ConfigLoader::LoadConfigs() {
     auto directory = fs::path("SKSE/Plugins/DynamicArmorVariants");
     auto dynamicArmorFile = directory / fileName;
 
-    LoadConfig(dynamicArmorFile);
+    // One broken config must not take down the whole load.
+    try {
+      LoadConfig(dynamicArmorFile);
+    } catch (const std::exception &e) {
+      logger::error("Failed to load {}: {}"sv, dynamicArmorFile.string(),
+                    e.what());
+    } catch (...) {
+      logger::error("Failed to load {}: unknown exception"sv,
+                    dynamicArmorFile.string());
+    }
   }
 }
 
@@ -101,19 +135,51 @@ void ConfigLoader::LoadConfig(const fs::path &a_path) {
     return;
   }
 
+  const auto fileLabel = a_path.filename().string();
+
   Json::Value variants = root["variants"];
   if (variants.isArray()) {
     for (auto &variant : variants) {
+      if (!variant.isObject() || !variant["name"].isString()) {
+        logger::warn("{}: skipping variant without a string name"sv, fileLabel);
+        continue;
+      }
+
       auto name = variant["name"].asString();
-      LoadVariant(name, variant);
+      if (name.empty()) {
+        continue;
+      }
+
+      try {
+        LoadVariant(name, variant);
+      } catch (const std::exception &e) {
+        logger::error("{}: failed to load variant {}: {}"sv, fileLabel, name,
+                      e.what());
+      }
     }
   }
 
   Json::Value states = root["states"];
   if (states.isArray()) {
     for (auto &state : states) {
+      if (!state.isObject() || !state["variant"].isString()) {
+        logger::warn("{}: skipping state without a string variant"sv,
+                     fileLabel);
+        continue;
+      }
+
       auto variant = state["variant"].asString();
-      LoadConditions(variant, state["conditions"], BuildRefMap(state["refs"]));
+      if (variant.empty()) {
+        continue;
+      }
+
+      try {
+        LoadConditions(variant, state["conditions"],
+                       BuildRefMap(state["refs"]));
+      } catch (const std::exception &e) {
+        logger::error("{}: failed to load conditions for {}: {}"sv, fileLabel,
+                      variant, e.what());
+      }
     }
   }
 }

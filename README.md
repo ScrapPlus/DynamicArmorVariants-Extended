@@ -10,6 +10,22 @@ Runtime compatibility intentionally stays close to the original project:
 
 Changes 100% vibecoded with Codex
 
+## Safety Hardening (1.3.1)
+Defensive fixes so bad input from other mods is ignored instead of crashing the game:
+- Papyrus natives (`ResetVariant`, `ApplyVariant`, `ResetAllVariants`, `GetVariants`,
+  `GetEquippedArmorsWithVariants`) reject `None` actors/armors. Each rejected call is
+  logged and a Papyrus stack trace is written to `Papyrus.0.log`, which names the
+  calling script. The original DAV crashed in `ArmorVariant::WouldReplaceAny` when
+  `ResetVariant` received a `None` armor.
+- Manager, hook, and `Ext::Actor` entry points null-check actors, armors, armor addons,
+  inventory changes, and event payloads (including magic-effect events with no target).
+- Race head/hair biped indices of `kNone` no longer cause out-of-range bit shifts.
+- Config JSON: non-string values, non-numeric slot keys, and malformed condition
+  numbers are skipped with a log line instead of throwing during data load. One broken
+  config file no longer aborts loading the rest.
+- Co-save loading iterates all records, skips actors whose plugin was removed instead
+  of using an uninitialized FormID, and catches malformed record data.
+
 ## Updates From Original DAV
 - Added a public SKSE messaging API for native integrations.
 - Added support for registration/deletion of new variants at runtime.

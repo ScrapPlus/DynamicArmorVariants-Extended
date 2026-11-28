@@ -73,7 +73,12 @@ SKSEPlugin_Load(const SKSE::LoadInterface *a_skse) {
 
   Hooks::Install();
 
-  SKSE::GetPapyrusInterface()->Register(Papyrus::RegisterFuncs);
+  if (auto *papyrus = SKSE::GetPapyrusInterface()) {
+    papyrus->Register(Papyrus::RegisterFuncs);
+  } else {
+    logger::error(
+        "Papyrus interface unavailable; DynamicArmor natives not registered"sv);
+  }
 
   if (auto serialization = SKSE::GetSerializationInterface()) {
     serialization->SetUniqueID(Serialization::ID);
@@ -82,7 +87,17 @@ SKSEPlugin_Load(const SKSE::LoadInterface *a_skse) {
     serialization->SetRevertCallback(&Serialization::RevertCallback);
   }
 
+  if (!messaging) {
+    logger::critical(
+        "Messaging interface unavailable; configs will not load"sv);
+    return true;
+  }
+
   messaging->RegisterListener([](auto a_msg) {
+    if (!a_msg) {
+      return;
+    }
+
     switch (a_msg->type) {
     case SKSE::MessagingInterface::kPostLoad:
       if (Settings::Get().installRaceMenuCompatHooks) {

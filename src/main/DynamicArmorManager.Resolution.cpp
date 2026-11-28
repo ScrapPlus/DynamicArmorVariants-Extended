@@ -12,6 +12,16 @@ namespace {
 auto UsesPartialSlotResolution() -> bool {
   return Settings::Get().useOwnershipBasedArmorMasks;
 }
+
+// Race head/hair biped objects can be kNone (0xFF) on custom races. Shifting by
+// that is undefined and on x64 silently wraps to an unrelated slot.
+auto BipedIndexToSlot(const std::uint32_t a_index) -> BipedObjectSlot {
+  if (a_index >= 32) {
+    return BipedObjectSlot::kNone;
+  }
+
+  return static_cast<BipedObjectSlot>(1u << a_index);
+}
 } // namespace
 
 void DynamicArmorManager::VisitArmorAddons(
@@ -120,9 +130,9 @@ auto DynamicArmorManager::GetBipedObjectSlots(RE::Actor *a_actor,
   }
 
   auto headSlot =
-      static_cast<BipedObjectSlot>(1 << race->data.headObject.get());
+      BipedIndexToSlot(static_cast<std::uint32_t>(race->data.headObject.get()));
   auto hairSlot =
-      static_cast<BipedObjectSlot>(1 << race->data.hairObject.get());
+      BipedIndexToSlot(static_cast<std::uint32_t>(race->data.hairObject.get()));
   constexpr auto beardSlot = BipedObjectSlot::kModMouth;
 
   switch (overrideOption) {
@@ -137,6 +147,8 @@ auto DynamicArmorManager::GetBipedObjectSlots(RE::Actor *a_actor,
     break;
   case ArmorVariant::OverrideOption::HideAll:
     slot.set(headSlot, hairSlot, beardSlot);
+    break;
+  default:
     break;
   }
 

@@ -142,16 +142,23 @@ void *DynamicArmorVariantsExtendedInterface::GetApiFunction(
 
 void DynamicArmorVariantsExtendedInterface::HandleInterfaceRequest(
     SKSE::MessagingInterface::Message *a_msg) {
-  if (a_msg->type !=
-      DynamicArmorVariantsExtendedAPI::DynamicArmorVariantsExtendedMessage::
-          kMessage_QueryInterface) {
+  if (!a_msg ||
+      a_msg->type !=
+          DynamicArmorVariantsExtendedAPI::DynamicArmorVariantsExtendedMessage::
+              kMessage_QueryInterface) {
     return;
   }
 
   auto *request = static_cast<
       DynamicArmorVariantsExtendedAPI::DynamicArmorVariantsExtendedMessage *>(
       a_msg->data);
+  if (!request) {
+    logger::warn("Ignoring API interface request with no payload from {}"sv,
+                 a_msg->sender ? a_msg->sender : "<unknown>");
+    return;
+  }
+
   request->GetApiFunction = GetApiFunction;
   logger::info("Provided DynamicArmorVariantsExtended API interface to {}"sv,
-               a_msg->sender);
+               a_msg->sender ? a_msg->sender : "<unknown>");
 }

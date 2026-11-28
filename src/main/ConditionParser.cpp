@@ -1,7 +1,22 @@
 #include "ConditionParser.h"
 #include "EnumLookup.h"
 
-auto ConditionParser::Parse(std::string_view a_text, const RefMap &a_refs)
+auto ConditionParser::Parse(std::string_view a_text,
+                            const RefMap &a_refs) -> RE::TESConditionItem * {
+  // Numeric parameters/comparands go through std::stoi/std::stof, which throw
+  // on malformed text such as "GetLevel >= high". Treat that as a parse error.
+  try {
+    return ParseImpl(a_text, a_refs);
+  } catch (const std::exception &e) {
+    logger::error("Could not parse condition: {} ({})"sv, a_text, e.what());
+  } catch (...) {
+    logger::error("Could not parse condition: {}"sv, a_text);
+  }
+
+  return nullptr;
+}
+
+auto ConditionParser::ParseImpl(std::string_view a_text, const RefMap &a_refs)
     -> RE::TESConditionItem * {
   static const std::regex re{
       R"((\w+)\s+((\w+)(\s+(\w+))?\s*)?(==|!=|>|>=|<|<=)\s*(\w+)(\s+(AND|OR))?)",
@@ -34,7 +49,7 @@ auto ConditionParser::Parse(std::string_view a_text, const RefMap &a_refs)
       static_cast<RE::FUNCTION_DATA::FunctionID>(functionIndex);
 
   if (mParam1.matched) {
-    if (function->numParams >= 1) {
+    if (function->numParams >= 1 && function->params) {
       data.functionData.params[0] = std::bit_cast<void *>(ParseParam(
           mParam1.str(), function->params[0].paramType.get(), a_refs));
     } else {
@@ -44,7 +59,7 @@ auto ConditionParser::Parse(std::string_view a_text, const RefMap &a_refs)
   }
 
   if (mParam2.matched) {
-    if (function->numParams >= 2) {
+    if (function->numParams >= 2 && function->params) {
       data.functionData.params[1] = std::bit_cast<void *>(ParseParam(
           mParam2.str(), function->params[1].paramType.get(), a_refs));
     } else {

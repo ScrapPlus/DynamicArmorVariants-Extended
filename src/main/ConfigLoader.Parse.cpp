@@ -4,6 +4,15 @@
 #include "FormUtil.h"
 
 #include <array>
+#include <charconv>
+
+namespace {
+// jsoncpp's asString() throws on objects/arrays; an exception escaping into the
+// SKSE message handler terminates the game during load.
+auto StringOrEmpty(const Json::Value &a_value) -> std::string {
+  return a_value.isString() ? a_value.asString() : std::string{};
+}
+} // namespace
 
 auto ConfigLoader::ParseJson(std::string_view a_jsonText, Json::Value &a_root)
     -> bool {
@@ -31,7 +40,10 @@ auto ConfigLoader::BuildRefMap(const Json::Value &a_refs)
   }
 
   for (auto &name : a_refs.getMemberNames()) {
-    auto identifier = a_refs[name].asString();
+    auto identifier = StringOrEmpty(a_refs[name]);
+    if (identifier.empty()) {
+      continue;
+    }
 
     if (auto form = FormUtil::LookupByIdentifier(identifier)) {
       refMap[util::str_toupper(name)] = form;
@@ -79,11 +91,14 @@ auto ConfigLoader::BuildArmorVariant(const Json::Value &a_variantJson,
     return false;
   }
 
-  a_variant.Linked = a_variantJson["linkTo"].asString();
-  a_variant.DisplayName = a_variantJson["displayName"].asString();
-  a_variant.Priority = std::clamp(a_variantJson.get("priority", 0).asInt(),
-                                  kMinVariantPriority, kMaxVariantPriority);
-  a_variant.HasExplicitPriority = a_variantJson["priority"].isInt();
+  a_variant.Linked = StringOrEmpty(a_variantJson["linkTo"]);
+  a_variant.DisplayName = StringOrEmpty(a_variantJson["displayName"]);
+  const auto &priority = a_variantJson["priority"];
+  a_variant.HasExplicitPriority = priority.isInt();
+  a_variant.Priority = a_variant.HasExplicitPriority
+                           ? std::clamp(priority.asInt(), kMinVariantPriority,
+                                        kMaxVariantPriority)
+                           : 0;
   a_variant.OverrideHead = ParseOverrideOption(a_variantJson["overrideHead"]);
 
   LoadFormMap(a_variantJson["replaceByForm"], a_variant.ReplaceByForm);
@@ -116,6 +131,10 @@ auto ConfigLoader::NormalizeConditionsPayload(const Json::Value &a_root,
 
 auto ConfigLoader::ParseReplacementAddon(std::string_view a_identifier)
     -> std::optional<ArmorVariant::ReplacementAddon> {
+  if (a_identifier.empty()) {
+    return std::nullopt;
+  }
+
   std::array<std::string, 4> parts;
   std::size_t partCount = 0;
   std::size_t start = 0;
@@ -189,7 +208,7 @@ void ConfigLoader::LoadConditions(std::string_view a_variant,
   RE::TESConditionItem **head = std::addressof(condition->head);
 
   for (auto &item : a_conditions) {
-    auto text = item.asString();
+    auto text = StringOrEmpty(item);
 
     if (text.empty()) {
       continue;
@@ -229,6 +248,9 @@ void ConfigLoader::LoadFormMap(Json::Value a_replaceByForm,
       }
     } else if (addons.isArray()) {
       for (auto &identifier : addons) {
+        if (!identifier.isString()) {
+          continue;
+        }
         if (auto replacement = ParseReplacementAddon(identifier.asString())) {
           replacementForms.push_back(*replacement);
         }
@@ -251,11 +273,18 @@ void ConfigLoader::LoadSlotMap(Json::Value a_replaceBySlot,
   }
 
   for (auto &slotIndex : a_replaceBySlot.getMemberNames()) {
-    auto bipedObject = static_cast<BipedObject>(std::stoi(slotIndex) - 30);
-
-    if (bipedObject > 31) {
+    // std::stoi threw on non-numeric keys; slots outside 30-61 are invalid.
+    int slotNumber = 0;
+    const auto *first = slotIndex.data();
+    const auto *last = first + slotIndex.size();
+    if (const auto [ptr, ec] = std::from_chars(first, last, slotNumber);
+        ec != std::errc{} || ptr != last || slotNumber < 30 ||
+        slotNumber > 61) {
+      logger::warn("Ignoring invalid biped slot key: {}"sv, slotIndex);
       continue;
     }
+
+    auto bipedObject = static_cast<BipedObject>(slotNumber - 30);
 
     a_slotMap.emplace(bipedObject, ArmorVariant::AddonList{});
 
@@ -266,6 +295,9 @@ void ConfigLoader::LoadSlotMap(Json::Value a_replaceBySlot,
       }
     } else if (addons.isArray()) {
       for (auto &identifier : addons) {
+        if (!identifier.isString()) {
+          continue;
+        }
         if (auto replacement = ParseReplacementAddon(identifier.asString())) {
           a_slotMap[bipedObject].push_back(*replacement);
         }

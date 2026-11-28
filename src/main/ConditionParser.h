@@ -10,6 +10,9 @@ public:
       -> RE::TESConditionItem *;
 
 private:
+  static auto ParseImpl(std::string_view a_text,
+                        const RefMap &a_refs) -> RE::TESConditionItem *;
+
   union ConditionParam {
     char c;
     std::int32_t i;
@@ -25,7 +28,7 @@ private:
   static auto LookupForm(const std::string &a_text, const RefMap &a_refs)
       -> T * {
     if (auto it = a_refs.find(a_text); it != a_refs.end()) {
-      return it->second->As<T>();
+      return it->second ? it->second->As<T>() : nullptr;
     } else if (auto form = RE::TESForm::LookupByEditorID(a_text)) {
       return form->As<T>();
     }

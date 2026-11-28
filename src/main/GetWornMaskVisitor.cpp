@@ -7,6 +7,10 @@ std::uint32_t GetWornMaskVisitor::Visit(RE::InventoryEntryData *a_entryData) {
   static REL::Relocation<func_t> func{
       RE::Offset::InventoryUtils::GetWornMaskVisitor::Visit};
 
+  if (!a_entryData) {
+    return 1;
+  }
+
   RE::TESObject *object = a_entryData->object;
   auto armor = object ? object->As<RE::TESObjectARMO>() : nullptr;
 

@@ -79,6 +79,10 @@ auto BuildResolvedBranchVisit(
     const dave::detail::ArmorSlotContributionMap *a_sourceContributionMap,
     const ArmorVariant::ReplacementAddon &a_resolvedAddon,
     const BranchMaskMode a_mode) -> DynamicArmorResolvedAddonVisit {
+  if (!a_resolvedAddon.ArmorAddon) {
+    return DynamicArmorResolvedAddonVisit{};
+  }
+
   auto *resolvedArmor =
       a_resolvedAddon.Armor ? a_resolvedAddon.Armor : a_defaultArmor;
   auto effectiveMask =
@@ -121,6 +125,16 @@ auto dave::detail::BuildResolvedCoverageMask(
     DynamicArmorManagerState &a_state, RE::Actor *a_actor,
     RE::TESObjectARMO *a_armor, bool *a_hasActiveVariant,
     ArmorVariant::OverrideOption *a_overrideOption) -> BipedObjectSlot {
+  if (a_hasActiveVariant) {
+    *a_hasActiveVariant = false;
+  }
+  if (a_overrideOption) {
+    *a_overrideOption = ArmorVariant::OverrideOption::None;
+  }
+  if (!a_armor) {
+    return BipedObjectSlot::kNone;
+  }
+
   const auto branchMaskMode = GetBranchMaskMode();
   SlotMask resolvedMask = 0;
   auto hasActiveVariant = false;
@@ -132,6 +146,10 @@ auto dave::detail::BuildResolvedCoverageMask(
 
   const auto visitSourceArmorAddon =
       [&](RE::TESObjectARMA *a_sourceArmorAddon) {
+        if (!a_sourceArmorAddon) {
+          return;
+        }
+
         const auto &resolution = GetOrBuildArmorAddonResolution(
             a_state, a_actor, a_sourceArmorAddon);
 

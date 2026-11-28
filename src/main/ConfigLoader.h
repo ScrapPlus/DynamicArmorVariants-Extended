@@ -19,8 +19,15 @@ public:
       -> bool;
 
 private:
-  static auto ParseJson(std::string_view a_jsonText, Json::Value &a_root)
-      -> bool;
+  // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
+  static auto RegisterVariantJsonImpl(std::string_view a_name,
+                                      std::string_view a_variantJson) -> bool;
+  // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
+  static auto
+  SetVariantConditionsJsonImpl(std::string_view a_variant,
+                               std::string_view a_conditionsJson) -> bool;
+  static auto ParseJson(std::string_view a_jsonText,
+                        Json::Value &a_root) -> bool;
   static auto BuildRefMap(const Json::Value &a_refs) -> ConditionParser::RefMap;
   static auto ParseOverrideOption(const Json::Value &a_overrideHead)
       -> ArmorVariant::OverrideOption;

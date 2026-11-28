@@ -168,7 +168,7 @@ void Hooks::Install() {
 
 void Hooks::InitWornArmor(RE::TESObjectARMO *a_armor, RE::Actor *a_actor,
                           RE::BSTSmartPointer<RE::BipedAnim> *a_biped) {
-  if (!a_actor || !a_armor) {
+  if (!a_actor || !a_armor || !a_biped) {
     return;
   }
 
@@ -188,12 +188,16 @@ void Hooks::InitWornArmor(RE::TESObjectARMO *a_armor, RE::Actor *a_actor,
   initializedResolvedAddons.reserve(
       static_cast<std::size_t>(RE::BIPED_OBJECTS::kTotal) * 2);
 
-  for (auto &armorAddon : a_armor->armorAddons) {
+  for (auto *armorAddon : a_armor->armorAddons) {
+    if (!armorAddon) {
+      continue;
+    }
+
     auto visitor = [&initializedResolvedAddons, a_biped, sex, useMaskOverrides](
                        const DynamicArmorResolvedAddonVisit &a_visit) {
       auto *visitedArmor = a_visit.Armor;
       auto *visitedArmorAddon = a_visit.ArmorAddon;
-      if (!visitedArmorAddon) {
+      if (!visitedArmor || !visitedArmorAddon) {
         return;
       }
 
@@ -223,8 +227,14 @@ void Hooks::InitWornArmor(RE::TESObjectARMO *a_armor, RE::Actor *a_actor,
 
 auto Hooks::GetWornMask(RE::InventoryChanges *a_inventoryChanges)
     -> BipedObjectSlot {
-  auto owner = a_inventoryChanges->owner;
-  auto actor = owner->As<RE::Actor>();
+  if (!a_inventoryChanges) {
+    return BipedObjectSlot::kNone;
+  }
+
+  // Containers and other non-actor refs can own inventory changes; the visitor
+  // falls back to the armor's own slots when there is no actor.
+  auto *owner = a_inventoryChanges->owner;
+  auto *actor = owner ? owner->As<RE::Actor>() : nullptr;
 
   GetWornMaskVisitor visitor{actor};
   Ext::InventoryChanges::Accept(a_inventoryChanges, std::addressof(visitor));

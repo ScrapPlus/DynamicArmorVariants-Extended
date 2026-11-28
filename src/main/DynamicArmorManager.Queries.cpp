@@ -47,7 +47,11 @@ auto GetVariantsLocked(const DynamicArmorManagerState &a_state,
   auto names = std::set<std::string>();
   auto linkedNames = std::set<std::string>();
 
-  for (auto &armorAddon : a_armor->armorAddons) {
+  for (auto *armorAddon : a_armor->armorAddons) {
+    if (!armorAddon) {
+      continue;
+    }
+
     for (auto &[name, variant] : a_state.variants) {
       if (variant.WouldReplace(armorAddon)) {
         names.insert(name);
@@ -126,9 +130,13 @@ auto DynamicArmorManager::GetVariants(RE::TESObjectARMO *a_armor) const
 
 auto DynamicArmorManager::GetEquippedArmorsWithVariants(RE::Actor *a_actor)
     -> std::vector<RE::TESObjectARMO *> {
+  std::vector<RE::TESObjectARMO *> resultVector;
+  if (!a_actor) {
+    return resultVector;
+  }
+
   const auto &state = *state_;
   std::shared_lock lock(state.mutex);
-  std::vector<RE::TESObjectARMO *> resultVector;
   resultVector.reserve(32);
 
   std::unordered_set<RE::TESObjectARMO *> resultSet;
@@ -167,6 +175,10 @@ auto DynamicArmorManager::ResolveEquippedArmorVariants(RE::Actor *a_actor) const
   }
 
   for (auto *armor : equippedArmorVisitor) {
+    if (!armor) {
+      continue;
+    }
+
     for (auto *armorAddon : armor->armorAddons) {
       if (!armorAddon) {
         continue;
