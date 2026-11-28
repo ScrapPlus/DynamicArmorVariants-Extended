@@ -1,0 +1,100 @@
+name: Build
+
+on:
+  push:
+    branches: [main, safety-hardening]
+    paths-ignore:
+      - 'dist/**'
+      - '**.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+          fetch-depth: 0
+
+      - name: Checkout submodules over HTTPS
+        shell: bash
+        run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git submodule sync --recursive
+          git submodule update --init --recursive --depth 1 || git submodule update --init --recursive
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Setup xmake
+        uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
+          actions-cache-folder: .xmake-cache
+
+      - name: Cache xmake packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/AppData/Local/.xmake/packages
+          key: xmake-pkgs-${{ runner.os }}-${{ hashFiles('xmake-requires.lock', 'lib/commonlibsse-ng/xmake.lua') }}
+          restore-keys: xmake-pkgs-${{ runner.os }}-
+
+      - name: Build (releasedbg)
+        shell: pwsh
+        run: |
+          xmake f -y -m releasedbg
+          xmake build -y -v DynamicArmorVariants
+
+      - name: Stage dist
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = (Select-String -Path xmake.lua -Pattern '"(\d+\.\d+\.\d+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          $sha = (git rev-parse --short HEAD)
+          $build = "build/windows/x64/releasedbg"
+          $stage = "dist/.stage"
+          Remove-Item -Recurse -Force dist -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force "$stage/SKSE/Plugins/DynamicArmorVariants" | Out-Null
+          Copy-Item "$build/DynamicArmorVariants.dll" "$stage/SKSE/Plugins/"
+          if (Test-Path "$build/DynamicArmorVariants.pdb") { Copy-Item "$build/DynamicArmorVariants.pdb" "$stage/SKSE/Plugins/" }
+          Copy-Item "data/SKSE/Plugins/DynamicArmorVariants/settings.json" "$stage/SKSE/Plugins/DynamicArmorVariants/"
+          New-Item -ItemType Directory -Force "$stage/Scripts/Source" | Out-Null
+          Copy-Item "scripts/DynamicArmor.psc" "$stage/Scripts/Source/"
+          $zip = "dist/Dynamic Armor Variants Extended v$ver-hardened+$sha.zip"
+          Compress-Archive -Path "$stage/*" -DestinationPath $zip -CompressionLevel Optimal
+          Copy-Item "$build/DynamicArmorVariants.dll" "dist/DynamicArmorVariants.dll"
+          if (Test-Path "$build/DynamicArmorVariants.pdb") { Copy-Item "$build/DynamicArmorVariants.pdb" "dist/DynamicArmorVariants.pdb" }
+          Remove-Item -Recurse -Force $stage
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DynamicArmorVariants-${{ github.sha }}
+          path: dist/*
+
+      - name: Commit dist
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -f dist
+          if git diff --cached --quiet; then
+            echo "No dist changes"
+            exit 0
+          fi
+          git commit -m "Build dist for ${GITHUB_SHA::7} [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
