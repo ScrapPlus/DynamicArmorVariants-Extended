@@ -51,6 +51,10 @@ void ApplyConfiguredLogLevel() {
 
 } // namespace
  
+// The xmake build gets these exports from the commonlibsse-ng.plugin rule;
+// declaring them here as well fails to link (LNK2005 SKSEPlugin_Version).
+// Only the CMake build, which has no such rule, defines DAVE_DECLARE_PLUGIN_INFO.
+#ifdef DAVE_DECLARE_PLUGIN_INFO
 SKSEPluginInfo(
     .Version = { DAVE_VERSION_MAJOR, DAVE_VERSION_MINOR, DAVE_VERSION_PATCH, 0 },
     .Name = "DynamicArmorVariants",
@@ -59,6 +63,7 @@ SKSEPluginInfo(
     .StructCompatibility = SKSE::StructCompatibility::Independent,
     .RuntimeCompatibility = SKSE::VersionIndependence::AddressLibrary
 )
+#endif
 
 extern "C" DLLEXPORT bool SKSEAPI
 SKSEPlugin_Load(const SKSE::LoadInterface *a_skse) {
