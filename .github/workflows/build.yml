@@ -61,7 +61,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $ver = (Select-String -Path xmake.lua -Pattern '"(\d+\.\d+\.\d+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          $ver = (Select-String -Path xmake.lua -Pattern 'or "(\d+\.\d+\.\d+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
           $sha = (git rev-parse --short HEAD)
           $build = "build/windows/x64/releasedbg"
           $stage = "dist/.stage"
