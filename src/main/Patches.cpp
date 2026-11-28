@@ -60,21 +60,37 @@ auto VerifySkillLevelingHookBytes(const std::uintptr_t a_address) -> bool {
 void Patches::WriteInitWornPatch(InitWornArmorFunc *a_func) {
   auto hook = util::MakeHook(RE::Offset::TESNPC::InitWornForm, 0x2F0);
 
+  // Byte layout is an ABI: Devious Devices NG (Hider.cpp) detects DAV, reads
+  // the 8-byte function pointer at hook+8 (the original DAV layout:
+  // mov rdx,r13 / mov rcx,rbp / mov rax,imm64), overwrites this site with its
+  // own hook and chains into that pointer. Anything emitted before the
+  // mov rax shifts the pointer and DD jumps to garbage on the first worn-armor
+  // init. Keep extra instructions after the mov rax.
+  constexpr std::size_t kFuncPtrOffset = 8;
+
   struct Patch : public Xbyak::CodeGenerator {
     Patch(std::uintptr_t a_funcAddr) {
-      mov(r8, r12);
       mov(rdx, r13);
       mov(rcx, rbp);
       mov(rax, a_funcAddr);
+      mov(r8, r12);
       call(rax);
     }
   };
 
-  Patch patch{reinterpret_cast<std::uintptr_t>(a_func)};
+  const auto funcAddr = reinterpret_cast<std::uintptr_t>(a_func);
+  Patch patch{funcAddr};
   patch.ready();
 
   if (patch.getSize() > 0x17) {
     util::report_and_fail("Patch was too large, failed to install"sv);
+  }
+
+  std::uintptr_t embedded = 0;
+  std::memcpy(&embedded, patch.getCode() + kFuncPtrOffset, sizeof(embedded));
+  if (embedded != funcAddr) {
+    util::report_and_fail(
+        "InitWorn patch layout changed; Devious Devices compatibility broken"sv);
   }
 
   REL::safe_fill(hook.address(), REL::NOP, 0x17);

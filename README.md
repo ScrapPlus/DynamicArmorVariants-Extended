@@ -10,7 +10,7 @@ Runtime compatibility intentionally stays close to the original project:
 
 Changes 100% vibecoded with Codex
 
-## Safety Hardening (1.3.1)
+## Safety Hardening (1.3.1-1.3.2)
 Defensive fixes so bad input from other mods is ignored instead of crashing the game:
 - Papyrus natives (`ResetVariant`, `ApplyVariant`, `ResetAllVariants`, `GetVariants`,
   `GetEquippedArmorsWithVariants`) reject `None` actors/armors. Each rejected call is
@@ -25,6 +25,9 @@ Defensive fixes so bad input from other mods is ignored instead of crashing the 
   config file no longer aborts loading the rest.
 - Co-save loading iterates all records, skips actors whose plugin was removed instead
   of using an uninitialized FormID, and catches malformed record data.
+- 1.3.2: the InitWornForm+0x2F0 patch keeps the original DAV byte layout (function
+  pointer at +8). Devious Devices NG reads that pointer to chain into DAV; DAVE's
+  extra `mov r8, r12` in front of it made DD jump to garbage and crash on save load.
 
 ## Updates From Original DAV
 - Added a public SKSE messaging API for native integrations.

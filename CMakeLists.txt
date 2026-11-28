@@ -2,15 +2,15 @@ cmake_minimum_required(VERSION 3.24)
 
 project(
     DynamicArmorVariants
-    VERSION 1.3.1
+    VERSION 1.3.2
     LANGUAGES CXX
 )
 
-set(DAVE_BUILD_VERSION "1.3.1")
+set(DAVE_BUILD_VERSION "1.3.2")
 set(DAVE_VERSION_MAJOR 1)
 set(DAVE_VERSION_MINOR 3)
-set(DAVE_VERSION_PATCH 1)
-set(DAVE_VERSION_STRING "1.3.1")
+set(DAVE_VERSION_PATCH 2)
+set(DAVE_VERSION_STRING "1.3.2")
 
 # User's CommonLibSSE-NG path
 set(COMMONLIB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../CommonLibSSE-NG" CACHE PATH "Path to user CommonLibSSE-NG")
